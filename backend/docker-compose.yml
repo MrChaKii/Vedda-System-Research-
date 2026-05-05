@@ -1,0 +1,184 @@
+services:
+  # MongoDB - Shared database
+  mongodb:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - vedda-network
+
+  # API Gateway - Main entry point
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    ports:
+      - "5000:5000"
+    depends_on:
+      - translator-service
+      - dictionary-service
+      - history-service
+      - auth-service
+      - learn-service
+      - speech-service
+      - 3d-model-service
+      - artifact-identifier-service
+      - artifact-service
+    environment:
+      - FLASK_ENV=development
+      - TRANSLATOR_SERVICE_URL=http://translator-service:5001
+      - DICTIONARY_SERVICE_URL=http://dictionary-service:5002
+      - HISTORY_SERVICE_URL=http://history-service:5003
+      - AUTH_SERVICE_URL=http://auth-service:5005
+      - LEARN_SERVICE_URL=http://learn-service:5006
+      - SPEECH_SERVICE_URL=http://speech-service:5007
+      - THREE_D_MODEL_SERVICE_URL=http://3d-model-service:5008
+      - ARTIFACT_IDENTIFIER_SERVICE_URL=http://artifact-identifier-service:5009
+      - ARTIFACT_SERVICE_URL=http://artifact-service:5010
+    networks:
+      - vedda-network
+
+  # Translation Service
+  translator-service:
+    build:
+      context: ./translator-service
+      dockerfile: Dockerfile
+    ports:
+      - "5001:5001"
+    depends_on:
+      - dictionary-service
+      - history-service
+    environment:
+      - FLASK_ENV=development
+      - DICTIONARY_SERVICE_URL=http://dictionary-service:5002/api/dictionary
+      - HISTORY_SERVICE_URL=http://history-service:5003
+    networks:
+      - vedda-network
+
+  # Dictionary Service
+  dictionary-service:
+    build:
+      context: ./dictionary-service
+      dockerfile: Dockerfile
+    ports:
+      - "5002:5002"
+    env_file:
+      - ./dictionary-service/.env
+    networks:
+      - vedda-network
+
+  # History Service
+  history-service:
+    build:
+      context: ./history-service
+      dockerfile: Dockerfile
+    ports:
+      - "5003:5003"
+    env_file:
+      - ./history-service/.env
+    networks:
+      - vedda-network
+
+  # Auth Service
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: Dockerfile
+    ports:
+      - "5005:5005"
+    env_file:
+      - ./auth-service/.env
+    networks:
+      - vedda-network
+
+  # Learn Service
+  learn-service:
+    build:
+      context: ./learn-service
+      dockerfile: Dockerfile
+    ports:
+      - "5006:5006"
+    env_file:
+      - ./learn-service/.env
+    networks:
+      - vedda-network
+
+  # Speech Service
+  speech-service:
+    build:
+      context: ./speech-service
+      dockerfile: Dockerfile
+    ports:
+      - "5007:5007"
+    env_file:
+      - ./speech-service/.env
+    environment:
+      - FLASK_ENV=development
+      - PORT=5007
+      - VEDDA_ASR_MODEL_PATH=/app/vedda_whisper_finetuned
+    volumes:
+      - ./speech-service/vedda-asr-model:/app/vedda-asr-model
+      - ./speech-service/vedda_whisper_finetuned:/app/vedda_whisper_finetuned
+    networks:
+      - vedda-network
+
+  # 3D Model Service
+  3d-model-service:
+    build:
+      context: ./3D-model-service
+      dockerfile: Dockerfile
+    ports:
+      - "5008:5008"
+    env_file:
+      - ./3D-model-service/.env
+    environment:
+      - FLASK_ENV=development
+      - PORT=5008
+    networks:
+      - vedda-network
+
+  # Artifact Identifier Service
+  artifact-identifier-service:
+    build:
+      context: ./artifact-identifier-service
+      dockerfile: Dockerfile
+    ports:
+      - "5009:5009"
+    env_file:
+      - ./artifact-identifier-service/.env
+    environment:
+      - FLASK_ENV=development
+      - PORT=5009
+      - MODEL_PATH=/app/data/vedda_artifacts_model.keras
+      - METADATA_PATH=/app/data/artifact_metadata.xlsx
+    volumes:
+      - ./artifact-identifier-service/data:/app/data
+      - ../data:/app/shared_data # Mount the shared data directory
+    networks:
+      - vedda-network
+
+  # Artifact Service
+  artifact-service:
+    build:
+      context: ./artifact-service
+      dockerfile: Dockerfile
+    ports:
+      - "5010:5010"
+    env_file:
+      - ./artifact-service/.env
+    volumes:
+      - ./artifact-service/uploads:/app/uploads
+    networks:
+      - vedda-network
+
+networks:
+  vedda-network:
+    driver: bridge
+
+volumes:
+  mongo-data:
+    driver: local
+  vedda-data:
+    driver: local
